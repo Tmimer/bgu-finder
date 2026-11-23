@@ -16,7 +16,7 @@
   }
 
   const SQL_FREE = `
-    SELECT r.building AS building, r.room AS room, b.x AS x, b.y AS y,
+    SELECT r.building AS building, r.room AS room, r.tag AS tag, b.x AS x, b.y AS y,
       (SELECT MIN(l.start) FROM lessons l
          WHERE l.room_id = r.room_id AND l.day = :day AND l.start >= :end) AS next_start
     FROM rooms r LEFT JOIN buildings b ON b.building = r.building

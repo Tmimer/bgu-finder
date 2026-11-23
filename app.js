@@ -72,6 +72,11 @@
       const b = t.querySelectorAll("bdi");
       b[0].textContent = r.building;
       b[1].textContent = r.room;
+      if (r.tag) {
+        const tag = document.createElement("small");
+        tag.textContent = r.tag;
+        t.appendChild(tag);
+      }
       const u = document.createElement("div");
       u.className = "until";
       u.textContent = r.next_start == null
