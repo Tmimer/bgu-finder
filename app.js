@@ -9,15 +9,24 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   };
 
-  let isCustomTime = false;
+  const AWAY_MS = 30 * 60 * 1000; // back after this long: the chosen day and time are dropped
+  let isCustomTime = false, meta = null;
 
-  function nowParts() {
-    const n = new Date();
-    return { day: n.getDay(), min: n.getHours() * 60 + n.getMinutes() };
+  // the time on campus, whatever time zone the phone is set to
+  const israelTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jerusalem", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  });
+  function nowParts(ms = Date.now()) {
+    const p = {};
+    for (const { type, value } of israelTime.formatToParts(ms)) p[type] = value;
+    const date = p.year + "-" + p.month + "-" + p.day;
+    return { date, day: new Date(date + "T00:00Z").getUTCDay(), min: p.hour * 60 + +p.minute };
   }
   function setNow() {
     isCustomTime = false;
-    const { day, min } = nowParts();
+    const now = nowParts();
+    const min = Math.min(now.min, 23 * 60 + 58); // so the end is always after the start
     const end = Math.min(min + 120, 23 * 60 + 59);
     $("day").value = String(day);
     $("start").value = Finder.fmt(min);
@@ -102,7 +111,6 @@
   }
 
   async function init() {
-    $("today").textContent = "יום " + DAYS[new Date().getDay()];
     DAYS.forEach((d, i) => { const o = document.createElement("option"); o.value = i; o.textContent = d; $("day").appendChild(o); });
     setNow();
 
@@ -138,12 +146,15 @@
     $("go").onclick = () => { setNow(); rerun(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     $("more").onclick = () => { shown += PAGE; render(); };
 
-    // refresh to "now" when the app comes back to the foreground
+    // Back in the foreground: refresh to "now". A day or time the user chose is kept
+    // only after a short break on the same date.
+    let leftAt = Date.now();
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !isCustomTime) {
-        setNow();
-        rerun();
-      }
+      if (document.hidden) { leftAt = Date.now(); return; }
+      const shortBreak = Date.now() - leftAt < AWAY_MS && nowParts().date === nowParts(leftAt).date;
+      if (isCustomTime && shortBreak) return;
+      setNow();
+      rerun();
     });
   }
 
