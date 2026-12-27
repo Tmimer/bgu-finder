@@ -207,12 +207,12 @@
   init().catch((e) => { $("summary").textContent = "שגיאה בטעינת הנתונים"; console.error(e); });
 
   if ("serviceWorker" in navigator) {
-    let refreshing = false;
+    // First visit: the worker takes over quietly. Later: a new version is ready, and the user
+    // decides when to reload, so nothing they chose is lost.
+    let hadWorker = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!refreshing) {
-        refreshing = true;
-        window.location.reload();
-      }
+      if (hadWorker && $("update")) $("update").hidden = false;
+      hadWorker = true;
     });
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
