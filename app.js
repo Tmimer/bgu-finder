@@ -28,7 +28,8 @@
     const now = nowParts();
     const min = Math.min(now.min, 23 * 60 + 58); // so the end is always after the start
     const end = Math.min(min + 120, 23 * 60 + 59);
-    $("day").value = String(day);
+    $("today").textContent = "יום " + DAYS[now.day];
+    $("day").value = String(now.day);
     $("start").value = Finder.fmt(min);
     $("end").value = Finder.fmt(end);
   }
@@ -45,7 +46,6 @@
     return "~" + d + " מ׳";
   }
 
-  function render() {
   // the coming date of a weekday (today counts)
   function dateOf(day) {
     const now = nowParts();
@@ -82,6 +82,7 @@
     box.hidden = !texts.length;
   }
 
+  function render() {
     if (!db) return;
     const building = +$("building").value;
     const start = Finder.toMin($("start").value);
@@ -91,7 +92,6 @@
     list.textContent = "";
     store.set("building", building);
     store.set("sort", sort);
-
     if (isNaN(start) || isNaN(end) || end <= start) {
       summary.textContent = isNaN(start) || isNaN(end) ? "בחרו שעות" : "שעת הסיום צריכה להיות אחרי שעת ההתחלה, באותו יום.";
       showNotices([]);
@@ -99,6 +99,7 @@
       return;
     }
     showNotices(notices(day, start));
+
     const rows = Finder.findRooms(db, { day, start, end, building, sort });
     summary.textContent = rows.length
       ? rows.length + " כיתות פנויות · ⁦" + Finder.fmt(start) + "–" + Finder.fmt(end) + "⁩"
@@ -158,13 +159,13 @@
     const buf = await fetch("bgu_rooms.db").then((r) => r.arrayBuffer());
     db = new SQL.Database(new Uint8Array(buf));
 
-    const bs = Finder.listBuildings(db);
     if (Finder.readMeta) meta = Finder.readMeta(db); // missing if the phone still holds the previous finder.js
     if (meta && $("data-info")) {
       $("data-info").textContent = meta.semester + " (" + dateText(meta.valid_from) + " עד " + dateText(meta.valid_to)
         + ") · הנתונים מ-" + dateText(meta.scraped_at);
     }
 
+    const bs = Finder.listBuildings(db);
     bs.forEach((b) => { const o = document.createElement("option"); o.value = b; o.textContent = b; $("building").appendChild(o); });
     const saved = +store.get("building", "");
     $("building").value = String(bs.includes(saved) ? saved : bs[0]);
@@ -214,6 +215,7 @@
       if (hadWorker && $("update")) $("update").hidden = false;
       hadWorker = true;
     });
+    if ($("update")) $("update").onclick = () => window.location.reload();
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
 })();
