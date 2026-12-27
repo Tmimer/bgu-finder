@@ -10,15 +10,18 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
   :root {
-    --bg: #f6f3ef; --card: #ffffff; --ink: #1d1a17; --muted: #7a7168;
-    --line: #e6dfd6; --accent: #f26b1d; --accent-ink: #ffffff; --good: #1f8a4c;
-    --chip: #fbeee4; --chip-ink: #b4470b;
+    color-scheme: light dark;
+    --bg: #f6f3ef; --card: #ffffff; --ink: #1d1a17; --muted: #6d645b;
+    --line: #e6dfd6; --accent: #f26b1d; --accent-ink: #ffffff; --good: #1a7a42;
+    --chip: #fbeee4; --chip-ink: #a8410a;
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236d645b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #151210; --card: #211d1a; --ink: #f3ede6; --muted: #a39a90;
       --line: #342e29; --accent: #ff8a45; --accent-ink: #1a0f08; --good: #5fd28d;
       --chip: #3a2a20; --chip-ink: #ffb98a;
+      --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a39a90' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -40,6 +43,10 @@
     width: 100%; height: 44px; font: inherit; color: var(--ink); background: var(--bg);
     border: 1px solid var(--line); border-radius: 12px; padding: 0 10px;
   }
+  select {
+    -webkit-appearance: none; appearance: none; padding-inline-end: 32px;
+    background-image: var(--arrow); background-repeat: no-repeat; background-position: left 12px center;
+  }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 12px;
     background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
   .seg button { height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--muted);
@@ -47,6 +54,7 @@
   .seg button[aria-pressed=true] { background: var(--card); color: var(--ink); font-weight: 600;
     box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   #go {
+    position: relative;
     width: auto;
     height: 32px;
     padding: 0 12px;
@@ -62,10 +70,17 @@
     box-shadow: none;
     opacity: 0.8;
   }
+  #go::after { content: ""; position: absolute; inset: -7px 0; } /* finger-sized without looking bigger */
   #go:hover, #go:active {
     opacity: 1;
     background: rgba(128, 128, 128, 0.1);
   }
+  #update { width: 100%; min-height: 44px; margin-bottom: 10px; border: 0; border-radius: 12px;
+    background: var(--ink); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
+  #notice { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--chip-ink); border-radius: 14px;
+    background: var(--chip); color: var(--chip-ink); font-size: 15px; }
+  #notice p { margin: 0; }
+  #notice p + p { margin-top: 6px; }
   #summary { color: var(--muted); font-size: 14px; margin: 10px 4px 8px; min-height: 20px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   li {
@@ -75,18 +90,13 @@
   .room { font-size: 19px; font-weight: 700; }
   .room small { font-size: 13px; font-weight: 500; color: var(--muted); margin-inline-start: 6px; }
   .until { font-size: 14px; color: var(--good); margin-top: 2px; }
-  #update { width: 100%; min-height: 44px; margin-bottom: 10px; border: 0; border-radius: 12px;
-    background: var(--ink); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
-  #notice { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--chip-ink); border-radius: 14px;
-    background: var(--chip); color: var(--chip-ink); font-size: 15px; }
-  #notice p { margin: 0; }
-  #notice p + p { margin-top: 6px; }
   .chip { background: var(--chip); color: var(--chip-ink); border-radius: 999px; padding: 4px 10px;
     font-size: 13px; white-space: nowrap; }
   #more { width: 100%; height: 44px; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px;
     background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
   .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin: 18px 6px 0; }
+  footer p { margin: 0 0 6px; }
   [hidden] { display: none !important; }
   bdi { unicode-bidi: isolate; }
 </style>
@@ -96,10 +106,11 @@
     <h1>כיתה פנויה</h1>
     <div style="display: flex; align-items: center; gap: 10px;">
       <span id="today"></span>
-  footer p { margin: 0 0 6px; }
       <button id="go" type="button">איפוס לעכשיו ↺</button>
     </div>
   </header>
+
+  <button id="update" type="button" hidden>יש גרסה חדשה – לחצו לרענון</button>
 
   <section class="panel">
     <div class="grid">
@@ -110,8 +121,6 @@
     </div>
     <div class="seg" role="group" aria-label="מיון">
       <button id="s-nearest" aria-pressed="true">הכי קרובות</button>
-  <button id="update" type="button" hidden>יש גרסה חדשה – לחצו לרענון</button>
-
       <button id="s-longest" aria-pressed="false">הכי הרבה זמן</button>
     </div>
   </section>
