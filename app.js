@@ -46,19 +46,59 @@
   }
 
   function render() {
+  // the coming date of a weekday (today counts)
+  function dateOf(day) {
+    const now = nowParts();
+    const d = new Date(now.date + "T00:00Z");
+    d.setUTCDate(d.getUTCDate() + ((day - now.day + 7) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  const dateText = (iso) => { const [y, m, d] = iso.split("-"); return +d + "." + +m + "." + y; };
+
+  // What the timetable cannot know about this day and time
+  function notices(day, start) {
+    const out = [];
+    const state = meta && Finder.semesterState(meta, dateOf(day));
+    if (state === "before") {
+      out.push("הנתונים הם של " + meta.semester + ", שמתחיל ב-" + dateText(meta.valid_from) + ". עד אז הרשימה לא מדויקת.");
+    } else if (state === "exams") {
+      out.push("תקופת בחינות: השיעורים הסתיימו ב-" + dateText(meta.valid_to) + ", וכיתות עשויות לשמש לבחינות. הרשימה עדיין לפי מערכת השעות של הסמסטר.");
+    } else if (state === "after") {
+      out.push("הנתונים ישנים: הם של " + meta.semester + ", שהסתיים ב-" + dateText(meta.valid_to) + ". הרשימה לא מתאימה לסמסטר הנוכחי.");
+    }
+    if (day === 6) out.push("בשבת ייתכן שהבניינים סגורים.");
+    else if (day === 5 && start >= 14 * 60) out.push("ביום שישי אחר הצהריים ייתכן שהבניינים סגורים.");
+    else if (start >= Finder.DAY_END || start < 6 * 60) out.push("בשעות הלילה ייתכן שהבניינים סגורים.");
+    return out;
+  }
+  function showNotices(texts) {
+    const box = $("notice");
+    if (!box) return;
+    box.replaceChildren(...texts.map((t) => {
+      const p = document.createElement("p");
+      p.textContent = t;
+      return p;
+    }));
+    box.hidden = !texts.length;
+  }
+
     if (!db) return;
     const building = +$("building").value;
     const start = Finder.toMin($("start").value);
-    let end = Finder.toMin($("end").value);
+    const end = Finder.toMin($("end").value);
     const day = +$("day").value;
     const list = $("list"), summary = $("summary");
     list.textContent = "";
-    if (isNaN(start) || isNaN(end)) { summary.textContent = "בחרו שעות"; $("more").hidden = true; return; }
-    if (end <= start) end = start + 1;
-
     store.set("building", building);
     store.set("sort", sort);
 
+    if (isNaN(start) || isNaN(end) || end <= start) {
+      summary.textContent = isNaN(start) || isNaN(end) ? "בחרו שעות" : "שעת הסיום צריכה להיות אחרי שעת ההתחלה, באותו יום.";
+      showNotices([]);
+      $("more").hidden = true;
+      return;
+    }
+    showNotices(notices(day, start));
     const rows = Finder.findRooms(db, { day, start, end, building, sort });
     summary.textContent = rows.length
       ? rows.length + " כיתות פנויות · ⁦" + Finder.fmt(start) + "–" + Finder.fmt(end) + "⁩"
@@ -119,6 +159,12 @@
     db = new SQL.Database(new Uint8Array(buf));
 
     const bs = Finder.listBuildings(db);
+    if (Finder.readMeta) meta = Finder.readMeta(db); // missing if the phone still holds the previous finder.js
+    if (meta && $("data-info")) {
+      $("data-info").textContent = meta.semester + " (" + dateText(meta.valid_from) + " עד " + dateText(meta.valid_to)
+        + ") · הנתונים מ-" + dateText(meta.scraped_at);
+    }
+
     bs.forEach((b) => { const o = document.createElement("option"); o.value = b; o.textContent = b; $("building").appendChild(o); });
     const saved = +store.get("building", "");
     $("building").value = String(bs.includes(saved) ? saved : bs[0]);

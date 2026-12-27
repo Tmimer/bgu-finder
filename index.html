@@ -75,6 +75,12 @@
   .room { font-size: 19px; font-weight: 700; }
   .room small { font-size: 13px; font-weight: 500; color: var(--muted); margin-inline-start: 6px; }
   .until { font-size: 14px; color: var(--good); margin-top: 2px; }
+  #update { width: 100%; min-height: 44px; margin-bottom: 10px; border: 0; border-radius: 12px;
+    background: var(--ink); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
+  #notice { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--chip-ink); border-radius: 14px;
+    background: var(--chip); color: var(--chip-ink); font-size: 15px; }
+  #notice p { margin: 0; }
+  #notice p + p { margin-top: 6px; }
   .chip { background: var(--chip); color: var(--chip-ink); border-radius: 999px; padding: 4px 10px;
     font-size: 13px; white-space: nowrap; }
   #more { width: 100%; height: 44px; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px;
@@ -90,6 +96,7 @@
     <h1>כיתה פנויה</h1>
     <div style="display: flex; align-items: center; gap: 10px;">
       <span id="today"></span>
+  footer p { margin: 0 0 6px; }
       <button id="go" type="button">איפוס לעכשיו ↺</button>
     </div>
   </header>
@@ -107,11 +114,15 @@
     </div>
   </section>
 
-  <div id="summary"></div>
+  <div id="notice" role="status" hidden></div>
+  <div id="summary" role="status"></div>
   <ul id="list"></ul>
   <button id="more" hidden>הצג עוד</button>
 
-  <footer>לפי מערכת השעות הרשמית. בחינות, שיעורי השלמה ואירועים לא מופיעים, אז ייתכן שכיתה "פנויה" בפועל תפוסה.</footer>
+  <footer>
+    <p id="data-info"></p>
+    <p>לפי מערכת השעות הרשמית. בחינות, שיעורי השלמה ואירועים לא מופיעים, אז ייתכן שכיתה "פנויה" בפועל תפוסה.</p>
+  </footer>
 
   <script src="vendor/sql-wasm.js"></script>
   <script src="finder.js"></script>

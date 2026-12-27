@@ -32,6 +32,24 @@
     return out;
   }
 
+  // Which semester the data is for (dates are "YYYY-MM-DD"), or null in a database without a meta table.
+  function readMeta(db) {
+    try {
+      const st = db.prepare("SELECT semester, valid_from, valid_to, exams_to, scraped_at FROM meta");
+      const m = st.step() ? st.getAsObject() : null;
+      st.free();
+      return m;
+    } catch (e) { return null; }
+  }
+
+  // 'before' | 'in' | 'exams' | 'after' for a date, or null when the semester is not known
+  function semesterState(meta, date) {
+    if (!meta) return null;
+    if (date < meta.valid_from) return "before";
+    if (date <= meta.valid_to) return "in";
+    return date <= meta.exams_to ? "exams" : "after";
+  }
+
   // opts: { day 0-6 (0=Sunday), start, end (minutes), building, sort: 'nearest' | 'longest' }
   function findRooms(db, opts) {
     const { day, start, building, sort } = opts;
@@ -69,7 +87,7 @@
     return rows;
   }
 
-  const api = { DAY_END, toMin, fmt, meters, findRooms, listBuildings };
+  const api = { DAY_END, toMin, fmt, meters, findRooms, listBuildings, readMeta, semesterState };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Finder = api;
 })(typeof self !== "undefined" ? self : this);
