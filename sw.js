@@ -1,6 +1,6 @@
 // Offline-first: serve from cache, refresh the cache in the background.
 // Bump VERSION when you replace bgu_rooms.db or any app file.
-const VERSION = "v7";
+const VERSION = "v8";
 const CACHE = "bgu-finder-" + VERSION;
 const FILES = [
   "./", "index.html", "app.js", "finder.js", "manifest.webmanifest", "bgu_rooms.db",
@@ -9,7 +9,9 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // "reload" skips the browser's own cache, which can still hold the files of the old version
+  const fresh = FILES.map((f) => new Request(f, { cache: "reload" }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

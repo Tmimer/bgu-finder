@@ -9,17 +9,27 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   };
 
-  let isCustomTime = false;
+  const AWAY_MS = 30 * 60 * 1000; // back after this long: the chosen day and time are dropped
+  let isCustomTime = false, meta = null;
 
-  function nowParts() {
-    const n = new Date();
-    return { day: n.getDay(), min: n.getHours() * 60 + n.getMinutes() };
+  // the time on campus, whatever time zone the phone is set to
+  const israelTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jerusalem", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  });
+  function nowParts(ms = Date.now()) {
+    const p = {};
+    for (const { type, value } of israelTime.formatToParts(ms)) p[type] = value;
+    const date = p.year + "-" + p.month + "-" + p.day;
+    return { date, day: new Date(date + "T00:00Z").getUTCDay(), min: p.hour * 60 + +p.minute };
   }
   function setNow() {
     isCustomTime = false;
-    const { day, min } = nowParts();
+    const now = nowParts();
+    const min = Math.min(now.min, 23 * 60 + 58); // so the end is always after the start
     const end = Math.min(min + 120, 23 * 60 + 59);
-    $("day").value = String(day);
+    $("today").textContent = "יום " + DAYS[now.day];
+    $("day").value = String(now.day);
     $("start").value = Finder.fmt(min);
     $("end").value = Finder.fmt(end);
   }
@@ -36,19 +46,59 @@
     return "~" + d + " מ׳";
   }
 
+  // the coming date of a weekday (today counts)
+  function dateOf(day) {
+    const now = nowParts();
+    const d = new Date(now.date + "T00:00Z");
+    d.setUTCDate(d.getUTCDate() + ((day - now.day + 7) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  const dateText = (iso) => { const [y, m, d] = iso.split("-"); return +d + "." + +m + "." + y; };
+
+  // What the timetable cannot know about this day and time
+  function notices(day, start) {
+    const out = [];
+    const state = meta && Finder.semesterState(meta, dateOf(day));
+    if (state === "before") {
+      out.push("הנתונים הם של " + meta.semester + ", שמתחיל ב-" + dateText(meta.valid_from) + ". עד אז הרשימה לא מדויקת.");
+    } else if (state === "exams") {
+      out.push("תקופת בחינות: השיעורים הסתיימו ב-" + dateText(meta.valid_to) + ", וכיתות עשויות לשמש לבחינות. הרשימה עדיין לפי מערכת השעות של הסמסטר.");
+    } else if (state === "after") {
+      out.push("הנתונים ישנים: הם של " + meta.semester + ", שהסתיים ב-" + dateText(meta.valid_to) + ". הרשימה לא מתאימה לסמסטר הנוכחי.");
+    }
+    if (day === 6) out.push("בשבת ייתכן שהבניינים סגורים.");
+    else if (day === 5 && start >= 14 * 60) out.push("ביום שישי אחר הצהריים ייתכן שהבניינים סגורים.");
+    else if (start >= Finder.DAY_END || start < 6 * 60) out.push("בשעות הלילה ייתכן שהבניינים סגורים.");
+    return out;
+  }
+  function showNotices(texts) {
+    const box = $("notice");
+    if (!box) return;
+    box.replaceChildren(...texts.map((t) => {
+      const p = document.createElement("p");
+      p.textContent = t;
+      return p;
+    }));
+    box.hidden = !texts.length;
+  }
+
   function render() {
     if (!db) return;
     const building = +$("building").value;
     const start = Finder.toMin($("start").value);
-    let end = Finder.toMin($("end").value);
+    const end = Finder.toMin($("end").value);
     const day = +$("day").value;
     const list = $("list"), summary = $("summary");
     list.textContent = "";
-    if (isNaN(start) || isNaN(end)) { summary.textContent = "בחרו שעות"; $("more").hidden = true; return; }
-    if (end <= start) end = start + 1;
-
     store.set("building", building);
     store.set("sort", sort);
+    if (isNaN(start) || isNaN(end) || end <= start) {
+      summary.textContent = isNaN(start) || isNaN(end) ? "בחרו שעות" : "שעת הסיום צריכה להיות אחרי שעת ההתחלה, באותו יום.";
+      showNotices([]);
+      $("more").hidden = true;
+      return;
+    }
+    showNotices(notices(day, start));
 
     const rows = Finder.findRooms(db, { day, start, end, building, sort });
     summary.textContent = rows.length
@@ -102,13 +152,18 @@
   }
 
   async function init() {
-    $("today").textContent = "יום " + DAYS[new Date().getDay()];
     DAYS.forEach((d, i) => { const o = document.createElement("option"); o.value = i; o.textContent = d; $("day").appendChild(o); });
     setNow();
 
     const SQL = await initSqlJs({ locateFile: (f) => "vendor/" + f });
     const buf = await fetch("bgu_rooms.db").then((r) => r.arrayBuffer());
     db = new SQL.Database(new Uint8Array(buf));
+
+    if (Finder.readMeta) meta = Finder.readMeta(db); // missing if the phone still holds the previous finder.js
+    if (meta && $("data-info")) {
+      $("data-info").textContent = meta.semester + " (" + dateText(meta.valid_from) + " עד " + dateText(meta.valid_to)
+        + ") · הנתונים מ-" + dateText(meta.scraped_at);
+    }
 
     const bs = Finder.listBuildings(db);
     bs.forEach((b) => { const o = document.createElement("option"); o.value = b; o.textContent = b; $("building").appendChild(o); });
@@ -138,25 +193,29 @@
     $("go").onclick = () => { setNow(); rerun(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     $("more").onclick = () => { shown += PAGE; render(); };
 
-    // refresh to "now" when the app comes back to the foreground
+    // Back in the foreground: refresh to "now". A day or time the user chose is kept
+    // only after a short break on the same date.
+    let leftAt = Date.now();
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !isCustomTime) {
-        setNow();
-        rerun();
-      }
+      if (document.hidden) { leftAt = Date.now(); return; }
+      const shortBreak = Date.now() - leftAt < AWAY_MS && nowParts().date === nowParts(leftAt).date;
+      if (isCustomTime && shortBreak) return;
+      setNow();
+      rerun();
     });
   }
 
   init().catch((e) => { $("summary").textContent = "שגיאה בטעינת הנתונים"; console.error(e); });
 
   if ("serviceWorker" in navigator) {
-    let refreshing = false;
+    // First visit: the worker takes over quietly. Later: a new version is ready, and the user
+    // decides when to reload, so nothing they chose is lost.
+    let hadWorker = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!refreshing) {
-        refreshing = true;
-        window.location.reload();
-      }
+      if (hadWorker && $("update")) $("update").hidden = false;
+      hadWorker = true;
     });
+    if ($("update")) $("update").onclick = () => window.location.reload();
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
 })();
